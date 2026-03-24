@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>採用歩留まり算出ツール</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --border: #d9e1ea;
+      --text: #1f2a37;
+      --muted: #6b7280;
+      --accent: #1d4ed8;
+      --danger: #b91c1c;
+      --warn-bg: #fff4e5;
+      --warn-border: #f4c97a;
+      --low-bg: #ffe9e9;
+      --low-border: #ef4444;
+      --ok: #0f766e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: "Yu Gothic UI", "Yu Gothic", "Meiryo", "Hiragino Kaku Gothic ProN", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas:
+        "title title"
+        "selection input"
+        "result result";
+    }
+
+    .title {
+      grid-area: title;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.6rem;
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+    }
+
+    .selection {
+      grid-area: selection;
+    }
+
+    .inputs {
+      grid-area: input;
+    }
+
+    .results {
+      grid-area: result;
+    }
+
+    .checklist {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fbfdff;
+    }
+
+    .check-item.mandatory {
+      background: #eef4ff;
+      border-color: #bdd1ff;
+    }
+
+    .check-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      cursor: pointer;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    button {
+      border: 1px solid #b9c6db;
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .input-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fcfdff;
+    }
+
+    .input-row .stage-name {
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input-wrap input {
+      width: 100%;
+      max-width: 180px;
+      padding: 8px;
+      border: 1px solid #b8c5d8;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+
+    .input-wrap input.empty {
+      background: #fff6d8;
+    }
+
+    .unit {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .result-summary {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .summary-card {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fbfdff;
+    }
+
+    .summary-label {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .rate-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .rate-table th,
+    .rate-table td {
+      border: 1px solid var(--border);
+      padding: 8px;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+
+    .rate-table th {
+      background: #f4f8ff;
+    }
+
+    .low-rate {
+      background: var(--low-bg);
+      border-left: 4px solid var(--low-border);
+      font-weight: 700;
+    }
+
+    .warnings {
+      margin-top: 12px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .warnings h3 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      color: #9a3412;
+    }
+
+    .warnings ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .no-warnings {
+      margin-top: 12px;
+      color: var(--ok);
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+          "title"
+          "selection"
+          "input"
+          "result";
+      }
+
+      .input-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="title">
+      <h1>採用歩留まり算出ツール</h1>
+      <p class="subtitle">選択した工程だけで歩留まりを自動計算します（応募は必須、内定承諾は最終地点として固定）。</p>
+    </section>
+
+    <section class="panel selection">
+      <h2>工程選択エリア</h2>
+      <div id="checklist" class="checklist"></div>
+      <p class="hint">※ 応募は必須です。内定承諾は常に最終地点として計算対象になります。</p>
+      <div class="btn-row">
+        <button id="sampleWithDoc" class="primary" type="button">サンプル入力（書類選考あり）</button>
+        <button id="sampleWithoutDoc" class="primary" type="button">サンプル入力（書類選考なし）</button>
+        <button id="resetBtn" type="button">リセット</button>
+      </div>
+    </section>
+
+    <section class="panel inputs">
+      <h2>人数入力エリア</h2>
+      <div id="inputList" class="input-list"></div>
+    </section>
+
+    <section class="panel results">
+      <h2>計算結果エリア</h2>
+      <div class="result-summary">
+        <div class="summary-card">
+          <div class="summary-label">応募 → 内定承諾（最終歩留まり）</div>
+          <div id="finalRate" class="summary-value">-</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">最も歩留まりが低い工程</div>
+          <div id="lowestStage" class="summary-value">-</div>
+        </div>
+      </div>
+
+      <table class="rate-table">
+        <thead>
+          <tr>
+            <th>工程間</th>
+            <th>歩留まり</th>
+          </tr>
+        </thead>
+        <tbody id="rateTableBody"></tbody>
+      </table>
+
+      <div id="warningArea"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const stages = [
+        { key: "application", name: "応募", required: true },
+        { key: "document", name: "書類選考", required: false },
+        { key: "casual", name: "カジュアル面談", required: false },
+        { key: "session", name: "説明会", required: false },
+        { key: "first", name: "一次選考", required: false },
+        { key: "second", name: "二次選考", required: false },
+        { key: "final", name: "最終選考", required: false },
+        { key: "offer", name: "内定", required: false },
+        { key: "accept", name: "内定承諾", required: true }
+      ];
+
+      const selected = {};
+      const values = {};
+
+      stages.forEach((s) => {
+        selected[s.key] = s.required;
+        values[s.key] = "";
+      });
+
+      const checklist = document.getElementById("checklist");
+      const inputList = document.getElementById("inputList");
+      const rateTableBody = document.getElementById("rateTableBody");
+      const finalRateEl = document.getElementById("finalRate");
+      const lowestStageEl = document.getElementById("lowestStage");
+      const warningArea = document.getElementById("warningArea");
+
+      function renderChecklist() {
+        checklist.innerHTML = "";
+
+        stages.forEach((stage) => {
+          const item = document.createElement("div");
+          item.className = "check-item" + (stage.required ? " mandatory" : "");
+
+          const label = document.createElement("label");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = selected[stage.key];
+          checkbox.disabled = stage.required;
+
+          checkbox.addEventListener("change", () => {
+            selected[stage.key] = checkbox.checked;
+            renderInputs();
+            calculateAndRender();
+          });
+
+          const text = document.createElement("span");
+          text.textContent = stage.name + (stage.required ? "（固定）" : "");
+
+          label.appendChild(checkbox);
+          label.appendChild(text);
+          item.appendChild(label);
+          checklist.appendChild(item);
+        });
+      }
+
+      function getSelectedStages() {
+        return stages.filter((s) => selected[s.key]);
+      }
+
+      function stageValue(stageKey) {
+        const raw = values[stageKey];
+        if (raw === "" || raw === null || raw === undefined) {
+          return 0;
+        }
+        const num = Number(raw);
+        if (!Number.isFinite(num) || num < 0) {
+          return 0;
+        }
+        return Math.floor(num);
+      }
+
+      function renderInputs() {
+        inputList.innerHTML = "";
+        const activeStages = getSelectedStages();
+
+        activeStages.forEach((stage) => {
+          const row = document.createElement("div");
+          row.className = "input-row";
+
+          const stageName = document.createElement("div");
+          stageName.className = "stage-name";
+          stageName.textContent = stage.name;
+
+          const inputWrap = document.createElement("div");
+          inputWrap.className = "input-wrap";
+
+          const input = document.createElement("input");
+          input.type = "number";
+          input.min = "0";
+          input.step = "1";
+          input.placeholder = "未入力は0扱い";
+          input.value = values[stage.key];
+          if (values[stage.key] === "") {
+            input.classList.add("empty");
+          }
+
+          input.addEventListener("input", () => {
+            values[stage.key] = input.value;
+            if (input.value === "") {
+              input.classList.add("empty");
+            } else {
+              input.classList.remove("empty");
+            }
+            calculateAndRender();
+          });
+
+          const unit = document.createElement("span");
+          unit.className = "unit";
+          unit.textContent = "人";
+
+          inputWrap.appendChild(input);
+          inputWrap.appendChild(unit);
+          row.appendChild(stageName);
+          row.appendChild(inputWrap);
+          inputList.appendChild(row);
+        });
+      }
+
+      function formatRate(numerator, denominator) {
+        if (denominator === 0) {
+          return "-";
+        }
+        return ((numerator / denominator) * 100).toFixed(2) + "%";
+      }
+
+      function calculateAndRender() {
+        const activeStages = getSelectedStages();
+        const rates = [];
+
+        for (let i = 0; i < activeStages.length - 1; i++) {
+          const from = activeStages[i];
+          const to = activeStages[i + 1];
+          const fromVal = stageValue(from.key);
+          const toVal = stageValue(to.key);
+          const rate = fromVal === 0 ? null : (toVal / fromVal) * 100;
+
+          rates.push({
+            label: `${from.name} → ${to.name}`,
+            fromVal,
+            toVal,
+            rate
+          });
+        }
+
+        const app = activeStages.find((s) => s.key === "application");
+        const accept = activeStages.find((s) => s.key === "accept");
+        const appVal = app ? stageValue(app.key) : 0;
+        const acceptVal = accept ? stageValue(accept.key) : 0;
+        finalRateEl.textContent = formatRate(acceptVal, appVal);
+
+        let lowest = null;
+        rates.forEach((r) => {
+          if (r.rate === null) return;
+          if (!lowest || r.rate < lowest.rate) {
+            lowest = r;
+          }
+        });
+
+        lowestStageEl.textContent = lowest
+          ? `${lowest.label}（${lowest.rate.toFixed(2)}%）`
+          : "-";
+
+        rateTableBody.innerHTML = "";
+        rates.forEach((r) => {
+          const tr = document.createElement("tr");
+          if (lowest && r.label === lowest.label) {
+            tr.classList.add("low-rate");
+          }
+
+          const tdLabel = document.createElement("td");
+          tdLabel.textContent = r.label;
+
+          const tdRate = document.createElement("td");
+          tdRate.textContent = formatRate(r.toVal, r.fromVal);
+
+          tr.appendChild(tdLabel);
+          tr.appendChild(tdRate);
+          rateTableBody.appendChild(tr);
+        });
+
+        renderWarnings(activeStages);
+      }
+
+      function renderWarnings(activeStages) {
+        const warnings = [];
+
+        for (let i = 0; i < activeStages.length - 1; i++) {
+          const from = activeStages[i];
+          const to = activeStages[i + 1];
+          const fromVal = stageValue(from.key);
+          const toVal = stageValue(to.key);
+          if (toVal > fromVal) {
+            warnings.push(`${to.name}（${toVal}）が ${from.name}（${fromVal}）を超えています。`);
+          }
+        }
+
+        if (warnings.length > 0) {
+          const wrap = document.createElement("div");
+          wrap.className = "warnings";
+
+          const title = document.createElement("h3");
+          title.textContent = "入力値の不整合があります";
+
+          const ul = document.createElement("ul");
+          warnings.forEach((w) => {
+            const li = document.createElement("li");
+            li.textContent = w;
+            ul.appendChild(li);
+          });
+
+          wrap.appendChild(title);
+          wrap.appendChild(ul);
+          warningArea.innerHTML = "";
+          warningArea.appendChild(wrap);
+        } else {
+          warningArea.innerHTML = '<div class="no-warnings">不整合はありません。</div>';
+        }
+      }
+
+      function applySampleWithDocument() {
+        stages.forEach((s) => {
+          selected[s.key] = s.required;
+          values[s.key] = "";
+        });
+
+        ["document", "casual", "first", "second", "final", "offer"].forEach((k) => {
+          selected[k] = true;
+        });
+
+        values.application = "120";
+        values.document = "90";
+        values.casual = "70";
+        values.first = "50";
+        values.second = "30";
+        values.final = "18";
+        values.offer = "10";
+        values.accept = "7";
+
+        renderChecklist();
+        renderInputs();
+        calculateAndRender();
+      }
+
+      function applySampleWithoutDocument() {
+        stages.forEach((s) => {
+          selected[s.key] = s.required;
+          values[s.key] = "";
+        });
+
+        ["casual", "first", "final", "offer"].forEach((k) => {
+          selected[k] = true;
+        });
+
+        values.application = "80";
+        values.casual = "48";
+        values.first = "26";
+        values.final = "12";
+        values.offer = "6";
+        values.accept = "4";
+
+        renderChecklist();
+        renderInputs();
+        calculateAndRender();
+      }
+
+      function resetAll() {
+        stages.forEach((s) => {
+          selected[s.key] = s.required;
+          values[s.key] = "";
+        });
+
+        renderChecklist();
+        renderInputs();
+        calculateAndRender();
+      }
+
+      document.getElementById("sampleWithDoc").addEventListener("click", applySampleWithDocument);
+      document.getElementById("sampleWithoutDoc").addEventListener("click", applySampleWithoutDocument);
+      document.getElementById("resetBtn").addEventListener("click", resetAll);
+
+      renderChecklist();
+      renderInputs();
+      calculateAndRender();
+    })();
+  </script>
+</body>
+</html>
